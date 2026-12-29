@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>موديول يعمل بلا إنترنت — التغذية الراجعة</title>
+<meta name="description" content="موديول تدريبي عربي يُثبَّت على الهاتف ويعمل بدون إنترنت، مع مؤشر واضح لحالة الاتصال ومصدر المحتوى.">
+<meta name="theme-color" content="#0f5c4e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="تغذية راجعة">
+<style>
+  :root{
+    --ink:#101a20; --muted:#5b6b77; --line:#dfe7ec; --bg:#f4f7f9; --card:#fff;
+    --brand:#0f5c4e; --brand-2:#12a37f; --warn:#a15c00; --warn-bg:#fff6e5; --bad:#a8342a;
+    --shadow:0 8px 22px rgba(16,32,44,.08);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI","Tahoma","Noto Naskh Arabic","Arial",sans-serif;line-height:1.7;
+    -webkit-text-size-adjust:100%;padding-bottom:env(safe-area-inset-bottom)}
+  .wrap{max-width:760px;margin:0 auto;padding:18px 16px 40px}
+
+  /* connection banner */
+  .conn{
+    display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;
+    font-size:13px;font-weight:700;margin-bottom:16px;border:1px solid transparent;
+    transition:background .2s,border-color .2s;
+  }
+  .conn .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+  .conn.online{background:#eaf7f1;color:#0e6b4f;border-color:#bfe6d5}
+  .conn.online .dot{background:#12a37f;box-shadow:0 0 0 4px rgba(18,163,127,.18)}
+  .conn.offline{background:var(--warn-bg);color:var(--warn);border-color:#f0dcb2}
+  .conn.offline .dot{background:#d18b00;box-shadow:0 0 0 4px rgba(209,139,0,.18)}
+  .conn .src{margin-inline-start:auto;font-weight:400;font-size:12px;opacity:.85}
+
+  header h1{font-size:clamp(21px,3vw,29px);margin:4px 0 6px;line-height:1.35}
+  .eyebrow{font-size:12.5px;font-weight:700;color:var(--brand);letter-spacing:.2px}
+  .lede{color:var(--muted);font-size:14.5px;margin:0 0 18px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:18px}
+  .qhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .qhead .n{font-size:12px;font-weight:700;color:var(--brand-2)}
+  .bar{height:6px;border-radius:3px;background:#e9eff3;overflow:hidden;margin-bottom:16px}
+  .bar span{display:block;height:100%;background:linear-gradient(90deg,#0f5c4e,#12a37f);width:0;transition:width .3s}
+  h2.q{font-size:18px;margin:0 0 14px;line-height:1.5}
+  .opts{display:flex;flex-direction:column;gap:8px}
+  .opt{
+    font:inherit;font-size:14.5px;text-align:right;padding:12px 14px;border-radius:12px;
+    border:1.5px solid var(--line);background:#fff;cursor:pointer;transition:border-color .15s,background .15s;
+  }
+  .opt:hover,.opt:focus-visible{border-color:var(--brand-2);outline:none;background:#f7fdfa}
+  .opt.correct{border-color:#12855f;background:#e9f8f1}
+  .opt.wrong{border-color:#c0392b;background:#fdecea}
+  .opt:disabled{cursor:default;opacity:.95}
+  .fb{margin-top:14px;font-size:14px;padding:12px 14px;border-radius:12px;display:none}
+  .fb.show{display:block}
+  .fb.ok{background:#eaf8f1;color:#0d6a4b;border:1px solid #bfe6d5}
+  .fb.no{background:#fdeeec;color:#8f2b21;border:1px solid #f2c9c2}
+  .actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .btn{
+    font:inherit;font-size:14px;font-weight:700;padding:11px 18px;border-radius:11px;border:1px solid var(--line);
+    background:#fff;color:var(--brand);cursor:pointer;
+  }
+  .btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .btn:focus-visible{outline:2px solid var(--brand-2);outline-offset:2px}
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+
+  .done{text-align:center;padding:10px 0}
+  .done .big{font-size:40px;line-height:1}
+  .done h2{font-size:20px;margin:10px 0 6px}
+  .done p{color:var(--muted);font-size:14px;margin:0}
+
+  .meta{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:560px){ .meta{grid-template-columns:1fr} }
+  .kv{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fbfdfe;font-size:12.5px;color:var(--muted)}
+  .kv b{display:block;color:var(--ink);font-size:13px;margin-bottom:2px}
+  footer{margin-top:24px;font-size:12px;color:var(--muted);text-align:center}
+  .install-note{margin-top:14px;font-size:12.5px;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:12px;padding:12px 14px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="conn online" id="conn" role="status" aria-live="polite">
+    <span class="dot" aria-hidden="true"></span>
+    <span id="connText">متصل بالإنترنت</span>
+    <span class="src" id="connSrc">المحتوى محمّل من الشبكة</span>
+  </div>
+
+  <header>
+    <div class="eyebrow">موديول تدريبي · يعمل دون إنترنت</div>
+    <h1>التغذية الراجعة التي تُغيّر السلوك</h1>
+    <p class="lede">
+      ستة أسئلة قصيرة عن صياغة التغذية الراجعة. ثبّت الصفحة على شاشة هاتفك من قائمة المتصفح،
+      وأغلق الإنترنت، ثم أكمل من حيث توقفت: الموديول كله يعمل من الذاكرة، وتقدّمك محفوظ على جهازك.
+    </p>
+  </header>
+
+  <main class="card" id="app">
+    <div class="qhead">
+      <span class="n" id="qnum">السؤال ١ من ٦</span>
+      <span class="n" id="score" style="color:var(--muted)">صحيح: ٠</span>
+    </div>
+    <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+    <h2 class="q" id="qtext">—</h2>
+    <div class="opts" id="opts" role="group" aria-labelledby="qtext"></div>
+    <div class="fb" id="fb" role="status" aria-live="polite"></div>
+    <div class="actions">
+      <button class="btn primary" id="nextBtn" disabled>السؤال التالي ←</button>
+      <button class="btn" id="restartBtn">من البداية</button>
+    </div>
+  </main>
+
+  <div class="meta">
+    <div class="kv"><b>حالة التثبيت</b><span id="swState">جارٍ التحقق…</span></div>
+    <div class="kv"><b>آخر حفظ للتقدّم</b><span id="savedAt">لا يوجد تقدّم محفوظ</span></div>
+  </div>
+
+  <div class="install-note" id="installNote">
+    <b>كيف تُثبّته:</b> من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية» (أندرويد) أو «مشاركة ← إضافة إلى الشاشة الرئيسية» (آيفون).
+    بعد التثبيت يفتح كتطبيق مستقل، ويعمل حتى في وضع الطيران.
+  </div>
+
+  <footer>
+    عرض توضيحي مستقل: ملفات محلية فقط، بلا أي طلب خارجي. التقدّم يُحفظ في متصفحك، ولا يُرسل إلى أي مكان.
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var QUESTIONS = [
+    { q: 'موظف أرسل تقريرًا فيه خطأ في الأرقام. أي صياغة أقرب لتغذية راجعة فعّالة؟',
+      o: ['«تقريرك ضعيف، راجع شغلك»', '«الرقم في الجدول الثاني لا يطابق الملخص. راجعه قبل الإرسال، ولو محتاج نتأكد مع بعض»', '«كل التقارير اللي بتعملها فيها مشاكل»'],
+      a: 1, why: 'التغذية الراجعة الفعّالة تصف الفعل لا الشخص، وتحدد الموضع بدقة، وتترك بابًا للمساعدة.' },
+    { q: 'ما الذي يجعل التغذية الراجعة قابلة للتنفيذ؟',
+      o: ['أن تكون عامة حتى تنطبق على كل الحالات', 'أن تحدد فعلًا واحدًا وموعدًا واضحًا', 'أن تكون طويلة ومفصلة'],
+      a: 1, why: 'فعل واحد وموعد محدد: هذا ما يمكن تنفيذه. العمومية تجعلها بلا اتجاه.' },
+    { q: 'متى تكون التغذية الراجعة أقل فاعلية؟',
+      o: ['بعد أسبوعين من الحادثة', 'في نفس اليوم بعد انتهاء الموقف', 'بعد أن يطلبها الشخص'],
+      a: 0, why: 'التأخير يمحو التفاصيل ويحوّل الملاحظة إلى حكم قديم.' },
+    { q: 'زميل قدّم عرضًا جيدًا لكنه أسرع في الجزء الأخير. أفضل رد؟',
+      o: ['«العرض كان ممتاز» فقط', '«الجزء الأخير كان سريعًا. لو وقفت ثانيتين عند الشريحة الثالثة، هيبان الرقم»', '«الناس ما فهمتش آخر جزء»'],
+      a: 1, why: 'تمدح ما يستحق، وتصف السلوك بدقة، وتقترح تعديلًا واحدًا قابلًا للتطبيق.' },
+    { q: 'ما الفرق بين التغذية الراجعة والتقييم؟',
+      o: ['لا فرق بينهما', 'التغذية الراجعة عن سلوك محدد، والتقييم حكم عام على الأداء', 'التقييم يُكتب والتغذية الراجعة تُقال'],
+      a: 1, why: 'السلوك المحدد قابل للتغيير، والحكم العام لا يعطي طريقًا للتحسين.' },
+    { q: 'أفضل طريقة لإنهاء جلسة تغذية راجعة؟',
+      o: ['بتلخيص ما سيحدث لاحقًا وموعد المتابعة', 'بتذكير الشخص بأخطائه السابقة', 'بترك الموضوع مفتوحًا'],
+      a: 0, why: 'الاتفاق على الخطوة التالية وموعدها هو ما يحوّل الكلام إلى تغيير.' }
+  ];
+
+  var KEY = 'fb-module-progress-v1';
+  var state = { i: 0, score: 0, answered: false, savedAt: null };
+
+  var el = {
+    conn: document.getElementById('conn'),
+    connText: document.getElementById('connText'),
+    connSrc: document.getElementById('connSrc'),
+    qnum: document.getElementById('qnum'),
+    score: document.getElementById('score'),
+    qtext: document.getElementById('qtext'),
+    opts: document.getElementById('opts'),
+    fb: document.getElementById('fb'),
+    next: document.getElementById('nextBtn'),
+    restart: document.getElementById('restartBtn'),
+    bar: document.getElementById('bar'),
+    swState: document.getElementById('swState'),
+    savedAt: document.getElementById('savedAt')
+  };
+
+  function ar(n) { return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
+
+  function save() {
+    try {
+      state.savedAt = new Date().toISOString();
+      localStorage.setItem(KEY, JSON.stringify({ i: state.i, score: state.score, savedAt: state.savedAt }));
+      el.savedAt.textContent = new Date(state.savedAt).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+    } catch (e) { el.savedAt.textContent = 'تعذّر الحفظ في هذا المتصفح'; }
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return;
+      var d = JSON.parse(raw);
+      if (typeof d.i === 'number' && d.i >= 0 && d.i < QUESTIONS.length) {
+        state.i = d.i; state.score = d.score || 0; state.savedAt = d.savedAt;
+        if (state.savedAt) el.savedAt.textContent = new Date(state.savedAt).toLocaleString('ar-EG', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      }
+    } catch (e) {}
+  }
+
+  function render() {
+    var q = QUESTIONS[state.i];
+    el.qnum.textContent = 'السؤال ' + ar(state.i + 1) + ' من ' + ar(QUESTIONS.length);
+    el.score.textContent = 'صحيح: ' + ar(state.score);
+    el.bar.style.width = Math.round((state.i / QUESTIONS.length) * 100) + '%';
+    el.qtext.textContent = q.q;
+    el.opts.innerHTML = '';
+    el.fb.className = 'fb';
+    el.fb.textContent = '';
+    el.next.disabled = true;
+    el.next.textContent = state.i === QUESTIONS.length - 1 ? 'إنهاء الموديول' : 'السؤال التالي ←';
+
+    q.o.forEach(function (text, idx) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'opt';
+      b.textContent = text;
+      b.addEventListener('click', function () { answer(idx, b); });
+      el.opts.appendChild(b);
+    });
+  }
+
+  function answer(idx, btn) {
+    if (state.answered) return;
+    state.answered = true;
+    var q = QUESTIONS[state.i];
+    var buttons = el.opts.querySelectorAll('.opt');
+    buttons.forEach(function (b, i) {
+      b.disabled = true;
+      if (i === q.a) b.classList.add('correct');
+    });
+    if (idx === q.a) { state.score++; }
+    else { btn.classList.add('wrong'); }
+    el.fb.className = 'fb show ' + (idx === q.a ? 'ok' : 'no');
+    el.fb.textContent = (idx === q.a ? 'إجابة صحيحة. ' : 'ليست الأدق. ') + q.why;
+    el.score.textContent = 'صحيح: ' + ar(state.score);
+    el.next.disabled = false;
+    save();
+  }
+
+  function next() {
+    if (state.i === QUESTIONS.length - 1) {
+      el.bar.style.width = '100%';
+      el.qnum.textContent = 'انتهى الموديول';
+      el.score.textContent = 'النتيجة: ' + ar(state.score) + ' من ' + ar(QUESTIONS.length);
+      el.qtext.textContent = '';
+      el.opts.innerHTML = '';
+      el.fb.className = 'fb';
+      var done = document.createElement('div');
+      done.className = 'done';
+      done.innerHTML = '<div class="big" aria-hidden="true">✓</div><h2>أكملت الموديول</h2>' +
+        '<p>نتيجتك ' + ar(state.score) + ' من ' + ar(QUESTIONS.length) + '. لو أغلقت الصفحة الآن، تقدّمك محفوظ على جهازك.</p>';
+      el.opts.appendChild(done);
+      el.next.disabled = true;
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      return;
+    }
+    state.i++;
+    state.answered = false;
+    render();
+    save();
+  }
+
+  el.next.addEventListener('click', next);
+
+  el.restart.addEventListener('click', function () {
+    state = { i: 0, score: 0, answered: false, savedAt: null };
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    el.savedAt.textContent = 'لا يوجد تقدّم محفوظ';
+    render();
+  });
+
+  /* ---------- online / offline indicator ---------- */
+  function setConn(online, fromCache) {
+    el.conn.className = 'conn ' + (online ? 'online' : 'offline');
+    el.connText.textContent = online ? 'متصل بالإنترنت' : 'غير متصل — تعمل من الذاكرة';
+    el.connSrc.textContent = fromCache ? 'المحتوى محمّل من الذاكرة المحلية' : (online ? 'المحتوى محمّل من الشبكة' : 'الذاكرة المحلية');
+  }
+  function updateConn() {
+    var online = navigator.onLine;
+    var controlled = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+    setConn(online, controlled);
+    el.swState.textContent = controlled ? 'الموديول مخزّن ويعمل دون إنترنت' : 'جارٍ التخزين…';
+  }
+  window.addEventListener('online', updateConn);
+  window.addEventListener('offline', updateConn);
+
+  /* ---------- service worker ---------- */
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        el.swState.textContent = 'تم تسجيل العامل المخزّن (service worker)';
+        if (navigator.serviceWorker.controller) updateConn();
+        reg.addEventListener('updatefound', function () { el.swState.textContent = 'تحديث الموديول في الخلفية…'; });
+      }).catch(function () {
+        el.swState.textContent = 'التثبيت غير متاح في هذا المتصفح';
+      });
+      navigator.serviceWorker.addEventListener('controllerchange', updateConn);
+    });
+  } else {
+    el.swState.textContent = 'هذا المتصفح لا يدعم العمل دون إنترنت';
+  }
+
+  load();
+  render();
+  updateConn();
+  window.__pwa = { state: state, QUESTIONS: QUESTIONS, next: next, render: render };
+})();
+</script>
+</body>
+</html>
